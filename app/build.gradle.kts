@@ -13,8 +13,22 @@ android {
         applicationId = "com.agent.ai"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20414
-        versionName = "2.4.14"
+        versionCode = 20500
+        versionName = "2.5.0"
+    }
+
+    // The release key lives outside the repository. CI restores it from a secret and points
+    // AGENT_KEYSTORE_FILE at it; a local build without the variables stays unsigned.
+    signingConfigs {
+        val keystore = System.getenv("AGENT_KEYSTORE_FILE")
+        if (!keystore.isNullOrBlank()) {
+            create("release") {
+                storeFile = rootProject.file(keystore)
+                storePassword = System.getenv("AGENT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("AGENT_KEY_ALIAS")
+                keyPassword = System.getenv("AGENT_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -24,6 +38,7 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

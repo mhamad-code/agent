@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -26,7 +27,15 @@ import com.agent.ai.chat.ChatSearchScreen
 import com.agent.ai.chat.ChatSettingsScreen
 import com.agent.ai.chat.ChatViewModel
 import com.agent.ai.data.AppearanceViewModel
+import androidx.compose.runtime.LaunchedEffect
 import com.agent.ai.motion.LocalReduceMotion
+import com.agent.ai.browser.BrowserTarget
+import com.agent.ai.browser.PreviewServer
+import com.agent.ai.setup.SetupPreferences
+import com.agent.ai.ui.screens.BrowserScreen
+import com.agent.ai.ui.screens.EditorScreen
+import com.agent.ai.ui.screens.FilesScreen
+import com.agent.ai.ui.screens.ServersScreen
 import com.agent.ai.ui.screens.AboutScreen
 import com.agent.ai.ui.screens.AccountsScreen
 import com.agent.ai.ui.screens.AppearanceScreen
@@ -49,6 +58,7 @@ import com.agent.ai.ui.screens.ReviewScreen
 import com.agent.ai.ui.screens.SearchScreen
 import com.agent.ai.ui.screens.SecurityScreen
 import com.agent.ai.ui.screens.SettingsScreen
+import com.agent.ai.ui.screens.SetupScreen
 import com.agent.ai.ui.screens.SkillsScreen
 import com.agent.ai.ui.screens.SubagentsScreen
 import com.agent.ai.ui.screens.TerminalScreen
@@ -89,6 +99,11 @@ fun AgentApp(
         AgentTheme(palette = settings.palette, background = settings.background) {
             val navController = rememberNavController()
             var sheet by remember { mutableStateOf<AgentSheetType?>(null) }
+            // First run opens setup; every later launch goes straight to the chat.
+            var setupDone by remember { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(Unit) {
+                setupDone = runCatching { SetupPreferences(context).isDone() }.getOrDefault(true)
+            }
 
             val back: () -> Unit = { navController.popBackStack() }
             val navigate: (String) -> Unit = { route ->
@@ -98,7 +113,7 @@ fun AgentApp(
             Box(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
-                    startDestination = Routes.Main,
+                    startDestination = if (setupDone == false) Routes.Setup else Routes.Main,
                     enterTransition = {
                         slideInHorizontally(tween(TransitionMs)) { it * 3 / 10 } +
                             fadeIn(tween(TransitionMs))
@@ -129,6 +144,7 @@ fun AgentApp(
                             reduceMotion = reduceMotion,
                             onReduceMotion = appearance::setReduceMotion,
                             onOpenUpdates = { navigate(Routes.Updates) },
+                            onOpenSetup = { navigate(Routes.Setup) },
                         )
                     }
                     composable(Routes.Welcome) {
@@ -168,15 +184,62 @@ fun AgentApp(
                             onBack = back,
                             onOpenTerminal = { navigate(Routes.Terminal) },
                             onOpenDiagnostics = { navigate(Routes.Diagnostics) },
+                            onOpenFiles = { navigate(Routes.Files) },
+                            onOpenEditor = { navigate(Routes.Editor) },
+                            onOpenServers = { navigate(Routes.Servers) },
                         )
                     }
                     composable(Routes.Terminal) {
                         TerminalScreen(
                             onBack = back,
                             onOpenDiagnostics = { navigate(Routes.Diagnostics) },
+                            onOpenServers = { navigate(Routes.Servers) },
+                            onOpenEditor = { navigate(Routes.Editor) },
                         )
                     }
                     composable(Routes.Diagnostics) { DiagnosticsScreen(onBack = back) }
+                    composable(Routes.Files) {
+                        FilesScreen(
+                            onBack = back,
+                            onOpenEditor = { navigate(Routes.Editor) },
+                        )
+                    }
+                    composable(Routes.Editor) {
+                        EditorScreen(
+                            onBack = back,
+                            onOpenFiles = { navigate(Routes.Files) },
+                            onPreview = {
+                                PreviewServer.start(context)
+                                PreviewServer.url()?.let { BrowserTarget.set(it) }
+                                navigate(Routes.Browser)
+                            },
+                        )
+                    }
+                    composable(Routes.Browser) {
+                        BrowserScreen(
+                            onBack = back,
+                            onOpenEditor = { navigate(Routes.Editor) },
+                        )
+                    }
+                    composable(Routes.Servers) {
+                        ServersScreen(
+                            onBack = back,
+                            onOpenUrl = { target ->
+                                BrowserTarget.set(target)
+                                navigate(Routes.Browser)
+                            },
+                        )
+                    }
+                    composable(Routes.Setup) {
+                        SetupScreen(
+                            onBack = back,
+                            onStart = {
+                                navController.navigate(Routes.Main) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            },
+                        )
+                    }
                     composable(Routes.Backup) { BackupScreen(onBack = back) }
                     composable(Routes.About) {
                         AboutScreen(
@@ -231,6 +294,15 @@ fun AgentApp(
                             onSkip = updates::skipVersion,
                         )
                     }
+                }
+
+                // The first frame waits for the stored setup flag instead of flashing the chat.
+                if (setupDone == null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(AgentTheme.palette.c0)
+                    )
                 }
 
                 when (sheet) {

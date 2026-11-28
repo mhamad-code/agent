@@ -32,6 +32,11 @@ object Routes {
     const val Updates = "updates"
     const val Terminal = "terminal"
     const val Diagnostics = "diagnostics"
+    const val Setup = "setup"
+    const val Files = "files"
+    const val Editor = "editor"
+    const val Browser = "browser"
+    const val Servers = "servers"
 }
 
 enum class AgentSheetType { Models, Tools }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agent.ai.R
 import com.agent.ai.terminal.AnsiScreen
 import com.agent.ai.terminal.LinuxRuntime
+import com.agent.ai.editor.findPathHits
 import com.agent.ai.terminal.TerminalSession
 import com.agent.ai.ui.components.AccentBar
 import com.agent.ai.ui.components.AgentIcons
@@ -76,6 +78,8 @@ import kotlinx.coroutines.withContext
 fun TerminalScreen(
     onBack: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenServers: () -> Unit = {},
+    onOpenEditor: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by TerminalSession.state.collectAsStateWithLifecycle()
@@ -98,10 +102,53 @@ fun TerminalScreen(
             onBack = onBack,
         ) {
             SquareButton(
+                icon = AgentIcons.Server,
+                label = "Background servers",
+                onClick = onOpenServers,
+            )
+            SquareButton(
                 icon = AgentIcons.Info,
                 label = stringResource(R.string.diagnostics_title),
                 onClick = onOpenDiagnostics,
             )
+        }
+
+        // A compiler error names file:line; tapping it opens that place in the editor.
+        val text = remember(snapshot) {
+            snapshot.lines.joinToString("\n") { line -> line.joinToString("") { it.text } }
+        }
+        val hits = remember(text) { com.agent.ai.editor.findPathHits(text) }
+        if (hits.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                hits.forEach { hit ->
+                    Box(
+                        Modifier
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AgentTheme.palette.c2)
+                            .border(1.dp, AgentTheme.palette.c3, RoundedCornerShape(10.dp))
+                            .clickable {
+                                scope.launch {
+                                    com.agent.ai.editor.EditorHub.open(context, hit.path, hit.line)
+                                    onOpenEditor()
+                                }
+                            }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "${hit.path}:${hit.line}",
+                            style = MonoStyle.copy(fontSize = 11.sp),
+                            color = AgentTheme.palette.c5,
+                        )
+                    }
+                }
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

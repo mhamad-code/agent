@@ -164,6 +164,67 @@ object LinuxRuntime {
     fun deleteAll(context: Context) {
         root(context).deleteRecursively()
     }
+
+    data class EnvResult(val ok: Boolean, val output: String)
+
+    /**
+     * Runs one command inside the environment, with the same mounts the terminal uses, so an
+     * install sees exactly the file system a session would. Lines are streamed as they arrive.
+     */
+    suspend fun runInEnvironment(
+        context: Context,
+        command: String,
+        timeoutSeconds: Int = 120,
+        onLine: (String) -> Unit = {},
+    ): EnvResult = withContext(Dispatchers.IO) {
+        val proot = prootBinary(context)
+        if (!proot.isFile) {
+            return@withContext EnvResult(false, "The proot binary is not installed.")
+        }
+        val spec = SessionSpec(
+            workspace = workspace(context),
+            home = home(context),
+            columns = 100,
+            rows = 40,
+        )
+        val args = listOf(
+            proot.absolutePath,
+            "-0",
+            "-r", rootfs(context).absolutePath,
+            "-b", "/dev",
+            "-b", "/proc",
+            "-b", "/sys",
+            "-b", "${spec.home.absolutePath}:/root",
+            "-b", "${spec.workspace.absolutePath}:/workspace",
+            "-w", "/root",
+            "/bin/sh", "-lc", command,
+        )
+        val builder = ProcessBuilder(args).redirectErrorStream(true)
+        builder.environment().clear()
+        builder.environment()["PROOT_NO_SECCOMP"] = "1"
+        builder.environment()["HOME"] = "/root"
+        builder.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        builder.environment()["LANG"] = "C.UTF-8"
+        val process = runCatching { builder.start() }.getOrElse { error ->
+            return@withContext EnvResult(false, error.message ?: "The environment did not start.")
+        }
+        val output = StringBuilder()
+        val reader = Thread {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        if (output.length < 60_000) output.appendLine(line)
+                        onLine(line)
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val finished = com.agent.ai.util.Processes.awaitExit(process, timeoutSeconds.toLong())
+        if (!finished) com.agent.ai.util.Processes.kill(process)
+        reader.join(1_000)
+        val code = com.agent.ai.util.Processes.exitCode(process)
+        EnvResult(finished && code == 0, output.toString().trim())
+    }
 }
 
 /** A minimal tar reader, enough for an Alpine minirootfs. Paths are kept inside the target. */

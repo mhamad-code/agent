@@ -179,7 +179,11 @@ class ChatViewModel internal constructor(
     private val connectivity = ConnectivityMonitor(application)
     private val attachments = AttachmentStore(application)
     private val sandbox = ProjectSandbox(LinuxRuntime.workspace(application))
-    private val tools = ToolExecutor(sandbox, File(application.filesDir, "backups"))
+    private val tools = ToolExecutor(
+        sandbox = sandbox,
+        backups = File(application.filesDir, "backups"),
+        context = application,
+    )
 
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
@@ -818,7 +822,12 @@ class ChatViewModel internal constructor(
             val results = mutableListOf<MessagePart.ToolCall>()
             for (call in calls) {
                 val id = call.id ?: java.util.UUID.randomUUID().toString()
-                val decision = ApprovalPolicy.decide(call.name, call.arguments, alwaysAllowed)
+                val decision = ApprovalPolicy.decide(
+                    tool = call.name,
+                    arguments = call.arguments,
+                    alwaysAllowed = alwaysAllowed,
+                    pageUrl = com.agent.ai.browser.BrowserBridge.lastUrl,
+                )
                 var approvedBy = "automatic"
                 if (decision != com.agent.ai.agent.ApprovalDecision.Automatic) {
                     updateToolPart(assistantId, id) {

@@ -41,6 +41,7 @@ fun SettingsScreen(
     reduceMotion: Boolean,
     onReduceMotion: (Boolean) -> Unit,
     onOpenUpdates: () -> Unit = {},
+    onOpenSetup: () -> Unit = {},
 ) {
     val palette = AgentTheme.palette
     val themeDots = listOf(palette.c0, palette.c3, palette.c4, palette.c5)
@@ -149,6 +150,14 @@ fun SettingsScreen(
         }
 
         ListGroup(title = "Device") {
+            SettingRow(
+                icon = AgentIcons.Shield,
+                title = "Setup and permissions",
+                subtitle = "Notifications, battery, Linux, work folder",
+                index = 7,
+                onClick = onOpenSetup,
+            )
+            ListDivider()
             SettingRow(
                 icon = AgentIcons.Terminal,
                 title = "Workspace and terminal",

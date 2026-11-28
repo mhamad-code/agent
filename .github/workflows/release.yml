@@ -1,0 +1,158 @@
+name: Release signed APK
+
+# A release is never a side effect of a push. It runs when it is asked for, with the signed
+# keystore restored from the repository secrets for that single run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version name, for example 2.5.0"
+        required: true
+        default: "2.5.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "No preinstalled Android SDK at $SDK" >&2
+            exit 1
+          fi
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          else
+            MANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | tail -n 1)"
+          fi
+          yes | "$MANAGER" --licenses > /dev/null || true
+          "$MANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The key is written to the runner's temporary folder, never into the checkout.
+      - name: Restore the release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AGENT_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "The AGENT_KEYSTORE_BASE64 secret is not set." >&2
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/agent-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEY"
+          chmod 600 "$KEY"
+          echo "AGENT_KEYSTORE_FILE=$KEY" >> "$GITHUB_ENV"
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Unit tests and lint
+        env:
+          AGENT_KEYSTORE_PASSWORD: ${{ secrets.AGENT_KEYSTORE_PASSWORD }}
+          AGENT_KEY_ALIAS: ${{ secrets.AGENT_KEY_ALIAS }}
+          AGENT_KEY_PASSWORD: ${{ secrets.AGENT_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+
+      - name: Build the signed release
+        env:
+          AGENT_KEYSTORE_PASSWORD: ${{ secrets.AGENT_KEYSTORE_PASSWORD }}
+          AGENT_KEY_ALIAS: ${{ secrets.AGENT_KEY_ALIAS }}
+          AGENT_KEY_PASSWORD: ${{ secrets.AGENT_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Read the version and prove the signature
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME="${{ inputs.version }}"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK" ]; then
+            echo "No release APK was produced." >&2
+            exit 1
+          fi
+          OUT="Agent-$NAME.apk"
+          cp "$APK" "$OUT"
+          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT" | tee certs.txt
+          if ! grep -q "Signer #1 certificate SHA-256 digest" certs.txt; then
+            echo "The APK is not signed." >&2
+            exit 1
+          fi
+          "$BUILD_TOOLS/aapt2" dump badging "$OUT" | grep -E "^package:" || true
+          SHA="$(sha256sum "$OUT" | cut -d' ' -f1)"
+          SIZE="$(stat -c %s "$OUT")"
+          CERT="$(grep -m1 'Signer #1 certificate SHA-256 digest' certs.txt | awk '{print $NF}')"
+          echo "name=$OUT" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "cert=$CERT" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Agent $NAME"
+            echo ""
+            echo "- certificate SHA-256: \`$CERT\`"
+            echo "- APK size: $SIZE bytes"
+            echo "- APK SHA-256: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-release-apk
+          path: Agent-*.apk
+          retention-days: 30
+
+      # The tag is created at the commit that produced this build, and the release is
+      # published only after the asset is attached.
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAME: ${{ inputs.version }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+          SHA: ${{ steps.apk.outputs.sha }}
+          SIZE: ${{ steps.apk.outputs.size }}
+        run: |
+          set -euo pipefail
+          TAG="v$NAME"
+          cat > notes.md <<EOF
+          Agent $NAME
+
+          - First run setup: notifications, battery, Linux profile, work folder
+          - Files and an editor: tabs, highlighting, find and replace, auto save, agent changes shown
+          - Browser with a local preview server, console and network panel, and browser tools for the agent
+          - Background dev servers with live logs and a foreground service
+          - Linux environment profiles with a checked download
+
+          APK SHA-256: \`$SHA\` ($SIZE bytes)
+          EOF
+          gh release create "$TAG" "$APK_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "Agent $NAME" \
+            --notes-file notes.md
+          echo "Published $TAG"
