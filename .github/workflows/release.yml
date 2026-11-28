@@ -100,14 +100,17 @@ jobs:
           cp "$APK" "$OUT"
           BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT" | tee certs.txt
-          if ! grep -q "Signer #1 certificate SHA-256 digest" certs.txt; then
+          # Build tools 35 prints "V2 Signer: certificate SHA-256 digest"; older ones print
+          # "Signer #1 certificate SHA-256 digest". Both mean the same certificate.
+          CERT="$(grep -m1 -E '(Signer #1|V[0-9] Signer): certificate SHA-256 digest' certs.txt \
+            | sed 's/.*digest: *//' | tr -d ' \r')"
+          if [ -z "$CERT" ]; then
             echo "The APK is not signed." >&2
             exit 1
           fi
-          "$BUILD_TOOLS/aapt2" dump badging "$OUT" | grep -E "^package:" || true
           SHA="$(sha256sum "$OUT" | cut -d' ' -f1)"
           SIZE="$(stat -c %s "$OUT")"
-          CERT="$(grep -m1 'Signer #1 certificate SHA-256 digest' certs.txt | awk '{print $NF}')"
+          cat app/build/outputs/apk/release/output-metadata.json || true
           echo "name=$OUT" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
