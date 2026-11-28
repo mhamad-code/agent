@@ -1,17 +1,17 @@
 {
-  "versionCode": 20414,
-  "versionName": "2.4.14",
-  "publishedAt": "2026-11-27T00:00:00Z",
+  "versionCode": 20500,
+  "versionName": "2.5.0",
+  "publishedAt": "2026-11-28T21:45:31Z",
   "notes": [
-    "Message tree with branches, editing and regeneration",
-    "Attachments, drafts and an offline queue",
-    "Context budget, compaction and local memory",
-    "Update check, terminal, agent tools and approvals"
+    "First-run setup: notifications, battery, Linux profile and work folder",
+    "Files and an editor: tabs, highlighting, find and replace, auto save, agent changes shown",
+    "Browser with a local preview server, console and network panel, and browser tools for the agent",
+    "Background dev servers with live logs and a notification"
   ],
   "apk": {
-    "url": "https://github.com/mhamad-code/Agent/releases/latest/download/Agent-2.4.14.apk",
-    "sha256": "",
-    "sizeBytes": 0
+    "url": "https://github.com/mhamad-code/agent/releases/download/v2.5.0/Agent-2.5.0.apk",
+    "sha256": "158785ff92e52d37fbc10b2eb76670c5082b10ac873c0d9648489c0105e5c596",
+    "sizeBytes": 10907941
   },
   "mirrors": []
 }
