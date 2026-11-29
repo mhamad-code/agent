@@ -6,6 +6,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -73,6 +78,10 @@ val MonoStyle = TextStyle(
 
 val LocalAgentPalette = staticCompositionLocalOf { Palettes.default }
 val LocalAgentBackground = staticCompositionLocalOf { Backgrounds.default }
+val LocalDisplayTokens = staticCompositionLocalOf { ThemeTokens.forPalette(Palettes.default) }
+
+/** Settings > Themes > Reduce effects, or Reduce motion: no glow, blur or drift. */
+val LocalReduceEffects = staticCompositionLocalOf { false }
 
 object AgentTheme {
     val palette: AgentPalette
@@ -80,6 +89,10 @@ object AgentTheme {
 
     val background: AgentBackground
         @Composable get() = LocalAgentBackground.current
+
+    /** The activity display's tokens: surfaces, text, icons, shimmer and spinner. */
+    val tokens: DisplayTokens
+        @Composable get() = LocalDisplayTokens.current
 }
 
 /**
@@ -117,6 +130,7 @@ fun AgentTheme(
     content: @Composable () -> Unit,
 ) {
     val animated = animatedPalette(palette)
+    val tokens = remember(animated) { ThemeTokens.forPalette(animated) }
 
     val scheme = if (animated.isLight) {
         lightColorScheme(
@@ -164,6 +178,7 @@ fun AgentTheme(
     CompositionLocalProvider(
         LocalAgentPalette provides animated,
         LocalAgentBackground provides background,
+        LocalDisplayTokens provides tokens,
     ) {
         MaterialTheme(
             colorScheme = scheme,
@@ -218,23 +233,28 @@ private fun BackdropLayer(background: AgentBackground, modifier: Modifier) {
             }
 
             else -> {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colorStops = arrayOf(
-                                        0f to palette.c3,
-                                        0.42f to palette.c1,
-                                        0.80f to palette.c0,
-                                    ),
-                                    center = Offset(size.width * 0.5f, 0f),
-                                    radius = size.width * 1.3f,
+                val tokens = AgentTheme.tokens
+                if (tokens.backgroundGradient.size >= 2) {
+                    GlassBackdrop(tokens)
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colorStops = arrayOf(
+                                            0f to palette.c3,
+                                            0.42f to palette.c1,
+                                            0.80f to palette.c0,
+                                        ),
+                                        center = Offset(size.width * 0.5f, 0f),
+                                        radius = size.width * 1.3f,
+                                    )
                                 )
-                            )
-                        }
-                )
+                            }
+                    )
+                }
             }
         }
 
@@ -265,6 +285,71 @@ private fun BackdropLayer(background: AgentBackground, modifier: Modifier) {
             )
         }
     }
+}
+
+/**
+ * The glass theme's backdrop: its gradient plus two soft glows. The glows drift over 20
+ * seconds unless effects are reduced or the system asks for less motion.
+ */
+@Composable
+private fun GlassBackdrop(tokens: DisplayTokens) {
+    val reduceMotion = LocalReduceMotion.current
+    val reduceEffects = LocalReduceEffects.current
+    val animate = tokens.backgroundDrift && !reduceMotion && !reduceEffects
+    val phase = if (animate) {
+        val transition = rememberInfiniteTransition(label = "drift")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(20_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "driftPhase",
+        )
+        value
+    } else {
+        0.5f
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(
+                    Brush.linearGradient(
+                        colors = tokens.backgroundGradient,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height),
+                    )
+                )
+                val violet = tokens.backgroundGradient.lastOrNull() ?: tokens.surface
+                val top = Offset(size.width * (0.18f + 0.10f * phase), size.height * 0.10f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tokens.iconThinking.copy(alpha = 0.20f), Color.Transparent),
+                        center = top,
+                        radius = size.width * 0.75f,
+                    ),
+                    radius = size.width * 0.75f,
+                    center = top,
+                )
+                val bottom = Offset(size.width * (0.85f - 0.08f * phase), size.height * 0.86f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            tokens.accent.copy(alpha = 0.14f),
+                            violet.copy(alpha = 0.05f),
+                            Color.Transparent,
+                        ),
+                        center = bottom,
+                        radius = size.width * 0.8f,
+                    ),
+                    radius = size.width * 0.8f,
+                    center = bottom,
+                )
+            }
+    )
 }
 
 /** Shared inset constants taken from the 390 x 844 reference screens. */

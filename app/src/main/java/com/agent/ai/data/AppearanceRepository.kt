@@ -36,6 +36,7 @@ private object Keys {
     val ThemeId = stringPreferencesKey("theme_id")
     val BackgroundId = stringPreferencesKey("background_id")
     val ReduceMotion = booleanPreferencesKey("reduce_motion")
+    val ReduceEffects = booleanPreferencesKey("reduce_effects")
     val MatchIcon = booleanPreferencesKey("match_icon")
     val Wallpapers = stringPreferencesKey("wallpapers")
 }
@@ -44,6 +45,7 @@ data class AppearanceSettings(
     val themeId: String = Palettes.default.id,
     val backgroundId: String = Backgrounds.default.id,
     val reduceMotion: Boolean = false,
+    val reduceEffects: Boolean = false,
     val matchIconTheme: Boolean = false,
     val wallpapers: List<AgentBackground> = emptyList(),
 ) {
@@ -113,6 +115,7 @@ class AppearanceRepository(private val context: Context) {
             themeId = prefs[Keys.ThemeId] ?: Palettes.default.id,
             backgroundId = prefs[Keys.BackgroundId] ?: Backgrounds.default.id,
             reduceMotion = prefs[Keys.ReduceMotion] ?: false,
+            reduceEffects = prefs[Keys.ReduceEffects] ?: false,
             matchIconTheme = prefs[Keys.MatchIcon] ?: false,
             wallpapers = decodeWallpapers(prefs[Keys.Wallpapers]),
         )
@@ -128,6 +131,10 @@ class AppearanceRepository(private val context: Context) {
 
     suspend fun setReduceMotion(enabled: Boolean) {
         context.appearanceDataStore.edit { it[Keys.ReduceMotion] = enabled }
+    }
+
+    suspend fun setReduceEffects(enabled: Boolean) {
+        context.appearanceDataStore.edit { it[Keys.ReduceEffects] = enabled }
     }
 
     suspend fun setMatchIcon(enabled: Boolean) {
@@ -244,6 +251,10 @@ class AppearanceViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setReduceMotion(enabled: Boolean) {
         viewModelScope.launch { repository.setReduceMotion(enabled) }
+    }
+
+    fun setReduceEffects(enabled: Boolean) {
+        viewModelScope.launch { repository.setReduceEffects(enabled) }
     }
 
     /** The caller shows the "may close briefly" warning before turning this on. */

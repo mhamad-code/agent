@@ -51,6 +51,13 @@ object AgentIcons {
     val Download = listOf("M12 4v10M8 10l4 4 4-4M5 19h14")
     val Info = listOf("M12 11v5M12 8h.01", circle(12f, 12f, 9f))
     val Sparkles = listOf("M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z")
+    val Plug = listOf(
+        "M12 22v-5M9 8V2M15 8V2",
+        "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z",
+    )
+    val FileEdit = listOf("M5 4h14v16H5zM9 8h5", "M8 16l4-4 2 2-4 4H8z")
+    val Note = listOf("M5 4h14v11l-5 5H5zM14 20v-5h5")
+    val Wave = listOf("M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3")
     val Message = listOf("M4 5h16v11H9l-5 4z")
     val Fingerprint = listOf("M12 4a7 7 0 0 1 7 7v2M5 13v-2a7 7 0 0 1 3-5.7M9 20c1-2 1-4 1-6a2 2 0 0 1 4 0c0 3-1 5-2 7M6 17c.5-2 .5-4 .5-6")
     val Branch = listOf("M6 4v10a4 4 0 0 0 4 4h6", circle(6f, 4f, 2f), circle(18f, 18f, 2f))

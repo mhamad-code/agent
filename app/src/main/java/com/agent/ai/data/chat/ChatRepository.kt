@@ -114,6 +114,8 @@ class ChatRepository(
         modelId: String,
         summary: Boolean = false,
         makeActive: Boolean = true,
+        startedAt: Long? = null,
+        endedAt: Long? = null,
     ): String {
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -128,6 +130,8 @@ class ChatRepository(
             modelId = modelId,
             createdAt = now,
             summary = summary,
+            startedAt = startedAt,
+            endedAt = endedAt,
         )
         dao.upsertMessage(row)
         syncFts(row)
@@ -157,6 +161,7 @@ class ChatRepository(
     ) {
         updateParts(messageId, parts, status)
         dao.finishMessage(messageId, status, errorKind, detail, truncated)
+        dao.setEndedAt(messageId, System.currentTimeMillis())
         dao.messageConversation(messageId)?.let {
             dao.touchConversation(it, System.currentTimeMillis())
         }

@@ -80,6 +80,10 @@ data class MessageEntity(
     val truncated: Boolean = false,
     /** Soft delete: the row is removed for good only after the undo window. */
     val deleted: Boolean = false,
+    /** When the run that produced this message started, so the header can time it. */
+    val startedAt: Long? = null,
+    /** When that run ended. Null while it is still going. */
+    val endedAt: Long? = null,
 )
 
 /** One row per conversation, plus one for the not-yet-created new chat. */

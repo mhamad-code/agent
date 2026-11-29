@@ -51,6 +51,15 @@ object ChatMigrationSql {
     )
 
     /**
+     * Version 4 records when each run started and ended, so the run header keeps its time
+     * after a restart. Rows saved before have neither, and show a header without a time.
+     */
+    val turnStatements = listOf(
+        "ALTER TABLE messages ADD COLUMN startedAt INTEGER",
+        "ALTER TABLE messages ADD COLUMN endedAt INTEGER",
+    )
+
+    /**
      * Version 3 adds the agent activity log. Messages already carry their tool calls inside
      * the `parts` column, so no existing row is rewritten.
      */

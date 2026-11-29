@@ -59,6 +59,8 @@ import com.agent.ai.ui.theme.AgentTheme
 import com.agent.ai.ui.theme.Backgrounds
 import com.agent.ai.ui.theme.Dimens
 import com.agent.ai.ui.theme.Palettes
+import androidx.compose.ui.res.stringResource
+import com.agent.ai.R
 
 @Composable
 fun AppearanceScreen(
@@ -68,6 +70,7 @@ fun AppearanceScreen(
     onSelectBackground: (String) -> Unit,
     onAddWallpaper: (Uri) -> Unit,
     onMatchIconTheme: (Boolean) -> Unit,
+    onReduceEffects: (Boolean) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var confirmIconSwitch by remember { mutableStateOf(false) }
@@ -96,6 +99,27 @@ fun AppearanceScreen(
             ThemeGrid(selectedId = settings.themeId, onSelect = onSelectTheme)
 
             ListGroup(title = "Launcher icon", topPadding = 0.dp) {
+                PanelRow {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.setting_reduce_effects),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.c5,
+                        )
+                        Text(
+                            stringResource(R.string.setting_reduce_effects_sub),
+                            fontSize = 13.sp,
+                            color = palette.c4,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    AppSwitch(
+                        checked = settings.reduceEffects,
+                        onCheckedChange = onReduceEffects,
+                    )
+                }
+                ListDivider()
                 PanelRow {
                     Column(Modifier.weight(1f)) {
                         Text(

@@ -13,8 +13,8 @@ android {
         applicationId = "com.agent.ai"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20500
-        versionName = "2.5.0"
+        versionCode = 20501
+        versionName = "2.5.1"
     }
 
     // The release key lives outside the repository. CI restores it from a secret and points

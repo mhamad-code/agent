@@ -80,6 +80,10 @@ data class ChatMessageUi(
     val streaming: Boolean = false,
     /** Tool calls the model made in this message, in order. */
     val tools: List<MessagePart.ToolCall> = emptyList(),
+    val createdAt: Long = 0L,
+    /** When the run started, for the turn header. Null on turns saved before version 4. */
+    val startedAt: Long? = null,
+    val endedAt: Long? = null,
 ) {
     val hasReasoning: Boolean get() = reasoning.isNotBlank()
     val isUser: Boolean get() = role == Role.User
@@ -510,6 +514,7 @@ class ChatViewModel internal constructor(
                 emptyList(),
                 MessageStatus.STREAMING,
                 model,
+                startedAt = System.currentTimeMillis(),
             )
             activeLeafId = targetId
             _state.update {
@@ -1762,6 +1767,9 @@ class ChatViewModel internal constructor(
                 truncated = message.truncated,
                 summary = message.summary,
                 streaming = message.id == snapshot.streamingMessageId,
+                createdAt = message.createdAt,
+                startedAt = message.startedAt,
+                endedAt = message.endedAt,
             )
         }
         _state.update {

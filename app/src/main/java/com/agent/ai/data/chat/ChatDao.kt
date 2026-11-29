@@ -55,6 +55,9 @@ interface ChatDao {
         truncated: Boolean,
     )
 
+    @Query("UPDATE messages SET endedAt = :endedAt WHERE id = :id")
+    suspend fun setEndedAt(id: String, endedAt: Long)
+
     @Query("UPDATE messages SET parentId = :parentId WHERE id = :id")
     suspend fun setParent(id: String, parentId: String?)
 

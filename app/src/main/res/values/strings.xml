@@ -383,4 +383,84 @@
     <string name="notice_exported">Exported</string>
     <string name="notice_export_failed">Export failed. %1$s</string>
     <string name="notice_committed">Saved</string>
+    <!-- The run header and the activity groups -->
+    <string name="turn_working_for">Working for %1$s</string>
+    <string name="turn_worked_for">Worked for %1$s</string>
+    <string name="turn_worked">Worked</string>
+    <string name="turn_stopped_after">Stopped after %1$s</string>
+    <string name="turn_waiting">Waiting for your approval</string>
+    <string name="turn_expand">Show what the agent did</string>
+    <string name="turn_collapse">Hide what the agent did</string>
+    <string name="turn_open_details">Show the details</string>
+    <string name="turn_close_details">Hide the details</string>
+    <string name="activity_thought_for">Thought for %1$s</string>
+    <string name="activity_thought">Thought</string>
+    <string name="activity_thinking">Thinking…</string>
+    <string name="activity_running_command">Running a command…</string>
+    <string name="activity_using_browser">Using the browser…</string>
+    <string name="activity_searching_web">Searching the web…</string>
+    <string name="activity_using_tool">Using a connected tool…</string>
+    <string name="activity_reading">Reading files…</string>
+    <string name="activity_editing">Editing files…</string>
+    <string name="activity_subagent">Running a subagent…</string>
+    <string name="activity_working">Working…</string>
+    <string name="activity_waiting">Waiting for your approval</string>
+    <string name="activity_call_failed">%1$s failed</string>
+    <string name="activity_call_rejected">Rejected: %1$s</string>
+    <string name="activity_no_detail">The call did not finish.</string>
+    <plurals name="activity_command">
+        <item quantity="one">Ran a command</item>
+        <item quantity="other">Ran commands</item>
+    </plurals>
+    <plurals name="activity_browser">
+        <item quantity="one">Used the browser</item>
+        <item quantity="other">Used the browser</item>
+    </plurals>
+    <plurals name="activity_web">
+        <item quantity="one">Searched the web</item>
+        <item quantity="other">Searched the web</item>
+    </plurals>
+    <plurals name="activity_mcp">
+        <item quantity="one">Used a connected tool</item>
+        <item quantity="other">Used connected tools</item>
+    </plurals>
+    <plurals name="activity_read">
+        <item quantity="one">Read a file</item>
+        <item quantity="other">Read files</item>
+    </plurals>
+    <plurals name="activity_edit">
+        <item quantity="one">Edited a file</item>
+        <item quantity="other">Edited files</item>
+    </plurals>
+    <plurals name="activity_subagent">
+        <item quantity="one">Ran a subagent</item>
+        <item quantity="other">Ran subagents</item>
+    </plurals>
+    <plurals name="activity_memory">
+        <item quantity="one">Used memory</item>
+        <item quantity="other">Used memory</item>
+    </plurals>
+    <plurals name="activity_other">
+        <item quantity="one">Used a tool</item>
+        <item quantity="other">Used tools</item>
+    </plurals>
+
+    <!-- The composer -->
+    <string name="composer_use_suggestion">Use suggestion</string>
+    <string name="composer_more">More actions</string>
+    <string name="composer_add_photo">Add photo</string>
+    <string name="composer_add_file">Add file</string>
+    <string name="composer_slash">Slash commands</string>
+    <string name="composer_context_usage">Context and usage</string>
+    <string name="composer_voice_language">Voice language</string>
+    <string name="composer_context_high">Context is %1$d%% used</string>
+    <string name="composer_suggestion_continue">Continue: %1$s</string>
+    <string name="composer_suggestion_one">Summarize what this project does and where to start</string>
+    <string name="composer_suggestion_two">Review the last change I made</string>
+    <string name="composer_suggestion_three">Run the build and fix what fails</string>
+    <string name="composer_suggestion_four">What can you do in this app?</string>
+    <string name="composer_empty_hint">Message</string>
+    <string name="setting_reduce_effects">Reduce effects</string>
+    <string name="setting_reduce_effects_sub">Turns off the glass blur, the glows and the background drift</string>
+    <string name="theme_missing_tokens">This theme is missing: %1$s</string>
 </resources>

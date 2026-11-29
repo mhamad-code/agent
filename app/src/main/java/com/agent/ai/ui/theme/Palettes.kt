@@ -238,9 +238,48 @@ object Palettes {
         catalog = "palette_6",
     )
 
+    /**
+     * The reference display's own colours, so the activity display can be compared with
+     * the mockup one to one.
+     */
+    val Graphite = AgentPalette(
+        id = "graphite",
+        name = "Graphite",
+        c0 = Color(0xFF0E0E10),
+        c1 = Color(0xFF151517),
+        c2 = Color(0xFF1D1D20),
+        c3 = Color(0xFF2C2C30),
+        c4 = Color(0xFF8E8E93),
+        c5 = Color(0xFFF2F2F3),
+        accent = Color(0xFF6BB34F),
+        isLight = false,
+        swatches = listOf(
+            Color(0xFF0E0E10), Color(0xFF151517), Color(0xFF2C2C30),
+            Color(0xFF8E8E93), Color(0xFF6BB34F), Color(0xFFF2F2F3),
+        ),
+    )
+
+    /** NOON: amber, violet and teal glass over the two dark purples of its design file. */
+    val Noon = AgentPalette(
+        id = "noon",
+        name = "NOON",
+        c0 = Color(0xFF1B1230),
+        c1 = Color(0xFF221533),
+        c2 = Color(0xFF2E1F47),
+        c3 = Color(0xFF45346A),
+        c4 = Color(0xFFB9ABD6),
+        c5 = Color(0xFFF5F0FF),
+        accent = Color(0xFFFFB23E),
+        isLight = false,
+        swatches = listOf(
+            Color(0xFFFFB23E), Color(0xFFB892FF), Color(0xFF5EEAD4),
+            Color(0xFF1B1230), Color(0xFF221533), Color(0xFFF5F0FF),
+        ),
+    )
+
     val all: List<AgentPalette> = listOf(
         Forest, Ocean, Amoled, Dracula, Nord, Solarized,
-        Blossom, Carnival, Lilac, Cobalt, Ember,
+        Blossom, Carnival, Lilac, Cobalt, Ember, Graphite, Noon,
     )
 
     val default: AgentPalette = Forest

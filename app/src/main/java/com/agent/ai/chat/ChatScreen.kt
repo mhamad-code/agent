@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -120,18 +121,65 @@ fun ChatScreen(
     var editMessage by remember { mutableStateOf<ChatMessageUi?>(null) }
     var exportFor by remember { mutableStateOf<com.agent.ai.data.chat.ConversationEntity?>(null) }
     var promptDialog by remember { mutableStateOf(false) }
-    var editorOpen by remember { mutableStateOf(false) }
-    var editorText by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
     var fillCommand by remember { mutableStateOf<SlashCommandEntity?>(null) }
     var voiceDenied by remember { mutableStateOf(false) }
 
     val haptics = rememberHaptics()
-    val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
-    val follow = state.settings.autoScroll
+    val fallbackSuggestions = listOf(
+        stringResource(R.string.composer_suggestion_one),
+        stringResource(R.string.composer_suggestion_two),
+        stringResource(R.string.composer_suggestion_three),
+        stringResource(R.string.composer_suggestion_four),
+    )
+    val lastTitle = state.conversations.firstOrNull()?.title
+    // Made on the device, with no model call.
+    val suggestion = if (!lastTitle.isNullOrBlank()) {
+        stringResource(R.string.composer_suggestion_continue, lastTitle)
+    } else {
+        fallbackSuggestions[
+            kotlin.math.abs((state.conversationId ?: "agent").hashCode()) % fallbackSuggestions.size
+        ]
+    }
     val view = androidx.compose.ui.platform.LocalView.current
     var wasStreaming by remember { mutableStateOf(false) }
     val extraItems = if (state.hiddenCount > 0) 1 else 0
+    val turns = remember(state.messages, state.streamingText, state.streamingReasoning) {
+        turnsOf(
+            state.messages.map { message ->
+                if (message.streaming) {
+                    message.withLiveText(state.streamingText, state.streamingReasoning)
+                } else {
+                    message
+                }
+            }
+        )
+    }
+
+    // Following the end stops once the user scrolls up, and starts again on send or on a
+    // tap of the round button.
+    var following by remember { mutableStateOf(true) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val nearBottom = with(density) { 80.dp.toPx() }
+    val farFromBottom = with(density) { 120.dp.toPx() }
+    val bottomGap by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            if (last == null) {
+                0f
+            } else {
+                val gap = info.viewportEndOffset - (last.offset + last.size)
+                if (last.index == info.totalItemsCount - 1) gap.toFloat() else Float.MAX_VALUE
+            }
+        }
+    }
+    val atBottom = bottomGap <= nearBottom
+    val showScrollButton = bottomGap > farFromBottom
+
+    LaunchedEffect(bottomGap) {
+        if (bottomGap > nearBottom) following = false
+    }
 
     // TalkBack hears that a reply started and finished, never every token.
     LaunchedEffect(state.streaming) {
@@ -154,17 +202,18 @@ fun ChatScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Follow the end of the reply, but only while the user is at the bottom.
-    LaunchedEffect(state.streamingText.length, state.messages.size, state.streamingReasoning.length) {
-        if (follow && atBottom && state.messages.isNotEmpty()) {
-            listState.scrollToItem(state.messages.lastIndex + extraItems, 1_000_000)
+    // Follow the end of the reply, but only while the user is within 80dp of the bottom.
+    LaunchedEffect(state.streamingText.length, turns.size, state.streamingReasoning.length) {
+        if (following && state.settings.autoScroll && turns.isNotEmpty()) {
+            listState.scrollToItem(turns.lastIndex + extraItems, 1_000_000)
         }
     }
 
-    // A new message always scrolls to the bottom.
+    // Sending a message always scrolls to the bottom and turns following back on.
     LaunchedEffect(state.messages.firstOrNull()?.id, state.messages.size) {
         if (state.messages.isNotEmpty() && state.streamingMessageId != null) {
-            listState.scrollToItem(state.messages.lastIndex + extraItems, 1_000_000)
+            following = true
+            listState.scrollToItem(turns.lastIndex + extraItems, 1_000_000)
         }
     }
 
@@ -324,14 +373,7 @@ fun ChatScreen(
 
                 Box(Modifier.weight(1f)) {
                     if (state.messages.isEmpty()) {
-                        EmptyChat(
-                            thinking = state.retrying,
-                            lastConversation = state.conversations.firstOrNull(),
-                            onContinue = { conversation ->
-                                chat.openConversation(conversation.id)
-                            },
-                            onNavigate = onNavigate,
-                        )
+                        EmptyChat(thinking = state.retrying)
                     } else {
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         CompositionLocalProvider(
@@ -358,17 +400,14 @@ fun ChatScreen(
                                     )
                                 }
                             }
-                            items(state.messages, key = { it.id }) { message ->
-                                MessageItem(
-                                    message = message,
-                                    streamingText = state.streamingText,
-                                    streamingReasoning = state.streamingReasoning,
-                                    awaitingFirstToken = state.awaitingFirstToken,
-                                    reasoningStartedAt = state.reasoningStartedAt,
+                            items(turns, key = { it.key }) { turn ->
+                                val last = turn.lastReply
+                                TurnItem(
+                                    turn = turn,
                                     settings = state.settings,
                                     onLongPress = {
                                         haptics()
-                                        menuMessage = message
+                                        menuMessage = turn.user ?: last
                                     },
                                     onCopy = { text ->
                                         clipboard.setText(AnnotatedString(text))
@@ -376,11 +415,13 @@ fun ChatScreen(
                                             snackbar.showSnackbar(context.getString(R.string.action_copied))
                                         }
                                     },
-                                    onRegenerate = { chat.regenerate(message.id) },
-                                    onMore = { menuMessage = message },
-                                    onSwitchBranch = { offset -> chat.switchBranch(message.id, offset) },
-                                    onContinue = { chat.continueReply(message.id) },
-                                    onRetry = { chat.retry(message.id) },
+                                    onRegenerate = { last?.let { chat.regenerate(it.id) } },
+                                    onMore = { menuMessage = last ?: turn.user },
+                                    onSwitchBranch = { offset ->
+                                        last?.let { chat.switchBranch(it.id, offset) }
+                                    },
+                                    onContinue = { last?.let { chat.continueReply(it.id) } },
+                                    onRetry = { last?.let { chat.retry(it.id) } },
                                     onOpenModels = { sheet = ChatSheet.Models },
                                     onOpenAttachment = { part -> previewPart = part },
                                     onApproveTool = { id -> chat.approveTool(id) },
@@ -392,15 +433,18 @@ fun ChatScreen(
                         }
                         }
 
-                        if (!atBottom && state.messages.isNotEmpty()) {
-                            JumpToLatest(
-                                dot = state.streaming,
+                        if (showScrollButton) {
+                            ScrollToBottomButton(
                                 modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = 4.dp, bottom = 4.dp),
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 6.dp),
                                 onClick = {
+                                    following = true
                                     scope.launch {
-                                        listState.scrollToItem(state.messages.lastIndex, 1_000_000)
+                                        listState.animateScrollToItem(
+                                            turns.lastIndex + extraItems,
+                                            1_000_000,
+                                        )
                                     }
                                 },
                             )
@@ -430,6 +474,7 @@ fun ChatScreen(
                 Composer(
                     state = state,
                     listening = listening,
+                    suggestion = suggestion,
                     onDraftChange = chat::onDraftChange,
                     onSend = chat::send,
                     onStop = chat::stop,
@@ -450,9 +495,8 @@ fun ChatScreen(
                     onOpenModels = { sheet = ChatSheet.Models },
                     onOpenTools = { sheet = ChatSheet.Tools },
                     onOpenContext = { sheet = ChatSheet.Context },
-                    onExpand = {
-                        editorText = state.draft
-                        editorOpen = true
+                    onVoiceLanguage = { language ->
+                        chat.updateSettings { it.copy(voiceLanguage = language) }
                     },
                     onSlashCommand = { entry ->
                         when (entry.name) {
@@ -673,18 +717,6 @@ fun ChatScreen(
         )
     }
 
-    if (editorOpen) {
-        FullEditorDialog(
-            text = editorText,
-            onTextChange = { editorText = it },
-            onDone = {
-                chat.onDraftChange(editorText)
-                editorOpen = false
-            },
-            onDismiss = { editorOpen = false },
-        )
-    }
-
     fillCommand?.let { command ->
         CommandFillDialog(
             command = command,
@@ -783,12 +815,7 @@ private fun ChatHeader(
 }
 
 @Composable
-private fun EmptyChat(
-    thinking: Boolean,
-    lastConversation: com.agent.ai.data.chat.ConversationEntity?,
-    onContinue: (com.agent.ai.data.chat.ConversationEntity) -> Unit,
-    onNavigate: (String) -> Unit,
-) {
+private fun EmptyChat(thinking: Boolean) {
     val palette = AgentTheme.palette
     Column(
         modifier = Modifier
@@ -816,35 +843,6 @@ private fun EmptyChat(
                 .padding(top = 14.dp, bottom = 22.dp)
                 .widthIn(max = 280.dp),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (lastConversation != null) {
-                QuickAction(
-                    icon = AgentIcons.Message,
-                    title = stringResource(R.string.empty_continue_chat, lastConversation.title),
-                    subtitle = stringResource(R.string.empty_continue_sub),
-                ) { onContinue(lastConversation) }
-            }
-            QuickAction(
-                icon = AgentIcons.Folder,
-                title = stringResource(R.string.home_new_project),
-                subtitle = stringResource(R.string.home_new_project_sub),
-            ) { onNavigate(Routes.Projects) }
-            QuickAction(
-                icon = AgentIcons.Code,
-                title = stringResource(R.string.home_code_mode),
-                subtitle = stringResource(R.string.home_code_mode_sub),
-            ) { onNavigate(Routes.Code) }
-            QuickAction(
-                icon = AgentIcons.Bolt,
-                title = stringResource(R.string.home_install_skill),
-                subtitle = stringResource(R.string.home_install_skill_sub),
-            ) { onNavigate(Routes.Skills) }
-        }
     }
 }
 
@@ -898,32 +896,35 @@ private fun QuickAction(
     }
 }
 
+/** The round 40dp button above the composer, shown when the end is far away. */
 @Composable
-private fun JumpToLatest(dot: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val palette = AgentTheme.palette
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.c2)
-            .border(1.dp, palette.c3, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+private fun ScrollToBottomButton(modifier: Modifier, onClick: () -> Unit) {
+    val tokens = AgentTheme.tokens
+    val visible = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible.value = true }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (visible.value) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(200),
+        label = "scrollButtonAlpha",
+    )
+    Box(
+        modifier = modifier.size(48.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        LineIcon(AgentIcons.ChevronDown, size = 13.dp, tint = palette.c5)
-        Text(
-            text = stringResource(R.string.chat_jump_latest),
-            fontSize = 11.sp,
-            color = palette.c5,
-        )
-        if (dot) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(palette.c5)
-            )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .graphicsLayer { this.alpha = alpha }
+                .clip(CircleShape)
+                .background(tokens.scrollButtonBackground.copy(alpha = tokens.surfaceOpacity))
+                .border(1.5.dp, tokens.scrollButtonBorder, CircleShape)
+                .clickable(
+                    onClickLabel = stringResource(R.string.chat_jump_latest),
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            LineIcon(AgentIcons.ChevronDown, size = 20.dp, tint = tokens.text)
         }
     }
 }

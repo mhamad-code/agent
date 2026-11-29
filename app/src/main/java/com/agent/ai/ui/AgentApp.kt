@@ -95,7 +95,10 @@ fun AgentApp(
     }
     val reduceMotion = settings.reduceMotion || systemScale == 0f
 
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        com.agent.ai.ui.theme.LocalReduceEffects provides settings.reduceEffects,
+    ) {
         AgentTheme(palette = settings.palette, background = settings.background) {
             val navController = rememberNavController()
             var sheet by remember { mutableStateOf<AgentSheetType?>(null) }
@@ -167,6 +170,7 @@ fun AgentApp(
                             onSelectBackground = appearance::selectBackground,
                             onAddWallpaper = appearance::addWallpaper,
                             onMatchIconTheme = appearance::setMatchIconTheme,
+                            onReduceEffects = appearance::setReduceEffects,
                         )
                     }
                     composable(Routes.Mcp) { McpScreen(onBack = back) }
