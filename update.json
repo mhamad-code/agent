@@ -1,17 +1,17 @@
 {
-  "versionCode": 20500,
-  "versionName": "2.5.0",
-  "publishedAt": "2026-11-28T21:45:31Z",
+  "versionCode": 20501,
+  "versionName": "2.5.1",
+  "publishedAt": "2026-11-29T20:52:16Z",
   "notes": [
-    "First-run setup: notifications, battery, Linux profile and work folder",
-    "Files and an editor: tabs, highlighting, find and replace, auto save, agent changes shown",
-    "Browser with a local preview server, console and network panel, and browser tools for the agent",
-    "Background dev servers with live logs and a notification"
+    "The agent's work now reads as one run header that times the turn, with activity groups that open into the real tool cards",
+    "Approvals and failed calls stay visible and split the groups; the final answer stays outside the collapsible body",
+    "New composer: suggestion hint with a Use suggestion button, a + menu, and one voice, send and stop button",
+    "Every theme carries the display tokens, with Graphite and NOON added and a Reduce effects switch"
   ],
   "apk": {
-    "url": "https://github.com/mhamad-code/agent/releases/download/v2.5.0/Agent-2.5.0.apk",
-    "sha256": "158785ff92e52d37fbc10b2eb76670c5082b10ac873c0d9648489c0105e5c596",
-    "sizeBytes": 10907941
+    "url": "https://github.com/mhamad-code/agent/releases/download/v2.5.1/Agent-2.5.1.apk",
+    "sha256": "3da5b29bea9479c2283d802b0fe66c69d1d44dfbec4fd4fd6aff6bb9bed06284",
+    "sizeBytes": 10975037
   },
   "mirrors": []
 }
